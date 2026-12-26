@@ -1,6 +1,8 @@
+#![expect(clippy::pedantic, reason = "legacy FFI wrapper")]
+
 use std::mem::MaybeUninit;
 
-use crate::encoder::{check_enc_pointer, RansEncSymbol, RansEncoder, RansEncoderMulti};
+use crate::encoder::{RansEncSymbol, RansEncoder, RansEncoderMulti, check_enc_pointer};
 
 /// Multi-stream interleaved rANS encoder - byte-aligned version.
 #[derive(Debug)]
@@ -22,8 +24,8 @@ impl<const N: usize> ByteRansEncoderMulti<N> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::byte_encoder::ByteRansEncoderMulti;
     ///
     /// let encoder = ByteRansEncoderMulti::<2>::new(1024);
     /// assert_eq!(encoder.data(), []);
@@ -110,7 +112,7 @@ impl<const N: usize> RansEncoderMulti<N> for ByteRansEncoderMulti<N> {
 impl RansEncoder for ByteRansEncoderMulti<1> {}
 
 /// rANS encoder symbol - byte-aligned version.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct ByteRansEncSymbol {
     symbol: ryg_rans_sys::rans_byte::RansEncSymbol,
 }

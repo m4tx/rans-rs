@@ -1,3 +1,5 @@
+#![expect(clippy::pedantic, reason = "legacy FFI wrapper")]
+
 use std::mem::MaybeUninit;
 
 use crate::decoder::check_dec_pointer;
@@ -23,8 +25,8 @@ impl<'a, const N: usize> B64RansDecoderMulti<'a, N> {
     ///
     /// # Examples
     /// ```
-    /// use rans::b64_decoder::B64RansDecoderMulti;
     /// use rans::RansDecoderMulti;
+    /// use rans::b64_decoder::B64RansDecoderMulti;
     ///
     /// let mut decoder = B64RansDecoderMulti::<1>::new(vec![0]);
     /// assert_eq!(decoder.get_at(0, 4), 0);
@@ -110,7 +112,7 @@ impl<const N: usize> RansDecoderMulti<N> for B64RansDecoderMulti<'_, N> {
 impl RansDecoder for B64RansDecoderMulti<'_, 1> {}
 
 /// rANS decoder symbol - 64-bit version.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct B64RansDecSymbol {
     symbol: ryg_rans_sys::rans_64::Rans64DecSymbol,
 }
@@ -167,7 +169,7 @@ mod tests {
 
     #[test]
     fn test_decode_more_data() {
-        let mut data = [
+        let data = [
             122, 27, 118, 146, 40, 184, 212, 0, 147, 60, 144, 230, 24, 137, 205, 128,
         ];
         let decoder = B64RansDecoder::new(data);
@@ -177,7 +179,7 @@ mod tests {
 
     #[test]
     fn test_decode_interleaved() {
-        let mut data = [108, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0];
+        let data = [108, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0];
         let decoder = B64RansDecoderMulti::<2>::new(data);
 
         dec_tests::test_decode_interleaved(decoder);
