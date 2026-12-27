@@ -628,7 +628,6 @@ fn check_scale_bits<C: Codec>(scale_bits: u32) -> Result<(), DecodeError> {
     Ok(())
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "used by codec modules"))]
 pub(crate) fn build_enc_symbols<C: Codec>(
     freqs: &[u32],
     scale_bits: u32,
@@ -646,6 +645,29 @@ pub(crate) fn build_enc_symbols<C: Codec>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+pub(crate) fn assert_table_round_trip<
+    C: TableCodec,
+    const N: usize,
+    const M: usize,
+    const LEN: usize,
+>(
+    freqs: &[u32],
+    syms: &[Option<C::EncSymbol>],
+    seq: &[u8; LEN],
+) {
+    let table = SlotTable::<M>::from_frequencies(freqs).unwrap();
+    let mut enc = MultiEncoder::<C, N, _>::with_buffer([0u8; 512]);
+    enc.put_slice(syms, seq).unwrap();
+    let encoded = enc.finish().unwrap();
+
+    let mut dec = MultiDecoder::<C, N>::new(&encoded).unwrap();
+    let mut out = [0u8; LEN];
+    dec.decode_slice(&table, &mut out).unwrap();
+    assert_eq!(out, *seq);
+    dec.finish().unwrap();
 }
 
 #[cfg(test)]

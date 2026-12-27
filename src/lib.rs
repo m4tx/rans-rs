@@ -67,6 +67,7 @@ pub mod b64_decoder;
 /// 64-bit rANS encoder.
 pub mod b64_encoder;
 pub mod buffer;
+pub mod byte;
 /// Byte-aligned rANS decoder.
 pub mod byte_decoder;
 /// Byte-aligned rANS encoder.
@@ -80,3 +81,5 @@ pub mod error;
 pub mod mut_cow;
 mod reciprocal;
 pub mod table;
+#[cfg(test)]
+mod test_util;

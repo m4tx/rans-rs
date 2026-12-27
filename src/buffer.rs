@@ -55,7 +55,6 @@ pub struct Encoded<B> {
 }
 
 impl<B: EncodeBuffer> Encoded<B> {
-    #[allow(dead_code)]
     #[inline]
     pub(crate) const fn new(buf: B, start: usize) -> Self {
         Self { buf, start }

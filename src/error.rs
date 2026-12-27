@@ -200,7 +200,6 @@ impl Display for DecodeError {
 
 impl Error for DecodeError {}
 
-#[allow(dead_code)]
 #[inline]
 pub(crate) const fn validate_enc_symbol(
     cum_freq: u32,
@@ -228,7 +227,6 @@ pub(crate) const fn validate_enc_symbol(
     Ok(())
 }
 
-#[allow(dead_code)]
 #[inline]
 pub(crate) const fn validate_dec_symbol(
     cum_freq: u32,
@@ -249,7 +247,6 @@ pub(crate) const fn validate_dec_symbol(
     Ok(())
 }
 
-#[allow(dead_code)]
 pub(crate) fn validate_frequency_table(
     freqs: &[u32],
     scale_bits: u32,
