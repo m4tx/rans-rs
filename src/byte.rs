@@ -136,6 +136,7 @@ impl sealed::Sealed for Byte {
     type DecSymbol = DecSymbol;
 
     const INITIAL_STATE: u32 = RANS_BYTE_L;
+    const MAX_STATE: u32 = (RANS_BYTE_L << RENORM_BITS) - 1;
     const HEADER_BYTES: usize = size_of::<u32>();
     const MAX_RENORM_BYTES: usize = MAX_RENORM_BYTES;
     const MAX_SCALE_BITS: u32 = MAX_SCALE_BITS;
@@ -311,6 +312,7 @@ fn renorm_and_reserve<B: EncodeBuffer>(
 mod tests {
     use super::*;
     use crate::codec::assert_table_round_trip;
+    use crate::table::SlotTable8;
     use crate::test_util::xorshift_seq;
 
     #[test]
@@ -424,5 +426,50 @@ mod tests {
             enc.put(sym).unwrap();
             assert_ne!(&*enc.finish().unwrap(), &[]);
         }
+    }
+
+    #[test]
+    fn with_state_validates_bounds() {
+        let max = (RANS_BYTE_L << RENORM_BITS) - 1;
+        assert_eq!(
+            Encoder::with_buffer_and_state([0u8; 16], RANS_BYTE_L - 1).unwrap_err(),
+            EncodeError::InvalidState {
+                state: u64::from(RANS_BYTE_L - 1),
+                min: u64::from(RANS_BYTE_L),
+                max: u64::from(max),
+            }
+        );
+        assert_eq!(
+            Encoder::with_buffer_and_state([0u8; 16], max + 1).unwrap_err(),
+            EncodeError::InvalidState {
+                state: u64::from(max) + 1,
+                min: u64::from(RANS_BYTE_L),
+                max: u64::from(max),
+            }
+        );
+    }
+
+    #[test]
+    fn with_state_round_trips_decoder_handoff() {
+        let freqs = [100u32, 60, 50, 46];
+        let table = SlotTable8::from_frequencies(&freqs).unwrap();
+        let mut syms = [None; 4];
+        EncSymbol::from_frequencies(&freqs, 8, &mut syms).unwrap();
+
+        let seed_stream = [0x00, 0x00, 0x80, 0x00, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC];
+        let mut dec = Decoder::new(&seed_stream).unwrap();
+        let mut decoded = [0u8; 64];
+        let mut count = 0;
+        while !dec.remaining().is_empty() {
+            dec.decode_slice(&table, &mut decoded[count..=count])
+                .unwrap();
+            count += 1;
+        }
+        let final_state = dec.states()[0];
+
+        let mut enc = Encoder::with_buffer_and_state([0u8; 64], final_state).unwrap();
+        assert_eq!(enc.states(), &[final_state]);
+        enc.put_slice(&syms, &decoded[..count]).unwrap();
+        assert_eq!(enc.finish().unwrap().as_slice(), &seed_stream);
     }
 }

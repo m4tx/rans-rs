@@ -25,6 +25,7 @@ pub(crate) mod sealed {
         type DecSymbol: Copy + Eq + Debug;
 
         const INITIAL_STATE: Self::State;
+        const MAX_STATE: Self::State;
         const HEADER_BYTES: usize;
         const MAX_RENORM_BYTES: usize;
         const MAX_SCALE_BITS: u32;
@@ -105,6 +106,37 @@ impl<C: Codec, const N: usize> MultiEncoder<C, N, Vec<u8>> {
     pub fn new(initial_capacity: usize) -> Self {
         Self::with_buffer(Vec::with_capacity(initial_capacity))
     }
+
+    /// Creates a `Vec<u8>`-backed encoder seeded with custom channel states.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EncodeError::InvalidState`] if any state is outside `[L, b *
+    /// L)`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `N == 0`.
+    pub fn with_states(
+        initial_capacity: usize,
+        states: [C::State; N],
+    ) -> Result<Self, EncodeError> {
+        Self::with_buffer_and_states(Vec::with_capacity(initial_capacity), states)
+    }
+}
+
+#[cfg(feature = "alloc")]
+impl<C: Codec> MultiEncoder<C, 1, Vec<u8>> {
+    /// Creates a single-stream `Vec<u8>`-backed encoder seeded with a custom
+    /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EncodeError::InvalidState`] if `state` is outside `[L, b *
+    /// L)`.
+    pub fn with_state(initial_capacity: usize, state: C::State) -> Result<Self, EncodeError> {
+        Self::with_states(initial_capacity, [state])
+    }
 }
 
 impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
@@ -123,6 +155,50 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
             pos,
             _codec: PhantomData,
         }
+    }
+
+    /// Creates an encoder writing backwards into `buffer`, seeded with custom
+    /// channel states.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EncodeError::InvalidState`] if any state is outside `[L, b *
+    /// L)`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `N == 0`.
+    pub fn with_buffer_and_states(
+        mut buffer: B,
+        states: [C::State; N],
+    ) -> Result<Self, EncodeError> {
+        const { assert_non_zero_channels::<N>() };
+        let min = C::state_to_u64(C::INITIAL_STATE);
+        let max = C::state_to_u64(C::MAX_STATE);
+        for state in states {
+            let value = C::state_to_u64(state);
+            if value < min || value > max {
+                return Err(EncodeError::InvalidState {
+                    state: value,
+                    min,
+                    max,
+                });
+            }
+        }
+        let pos = buffer.prepare();
+        Ok(Self {
+            states,
+            buf: buffer,
+            pos,
+            _codec: PhantomData,
+        })
+    }
+
+    /// Returns the raw internal encoder states.
+    #[must_use]
+    #[inline]
+    pub fn states(&self) -> &[C::State; N] {
+        &self.states
     }
 
     /// Encodes `symbol` into `channel`. Symbols are decoded in reverse (LIFO)
@@ -261,6 +337,17 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
 }
 
 impl<C: Codec, B: EncodeBuffer> MultiEncoder<C, 1, B> {
+    /// Creates a single-stream encoder writing backwards into `buffer`, seeded
+    /// with a custom state.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EncodeError::InvalidState`] if `state` is outside `[L, b *
+    /// L)`.
+    pub fn with_buffer_and_state(buffer: B, state: C::State) -> Result<Self, EncodeError> {
+        Self::with_buffer_and_states(buffer, [state])
+    }
+
     /// Encodes `symbol` into the stream.
     ///
     /// # Errors
@@ -903,6 +990,7 @@ mod tests {
         type DecSymbol = MockSymbol;
 
         const INITIAL_STATE: u16 = 1;
+        const MAX_STATE: u16 = 256;
         const HEADER_BYTES: usize = 2;
         const MAX_RENORM_BYTES: usize = 1;
         const MAX_SCALE_BITS: u32 = 8;

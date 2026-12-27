@@ -108,6 +108,15 @@ pub enum EncodeError {
         /// Symbol value that could not be encoded.
         symbol: u8,
     },
+    /// Initial encoder state was outside the valid range `[L, b * L)`.
+    InvalidState {
+        /// Provided state value.
+        state: u64,
+        /// Minimum valid state (`L`).
+        min: u64,
+        /// Maximum valid state (`b * L - 1`).
+        max: u64,
+    },
 }
 
 impl Display for EncodeError {
@@ -125,6 +134,9 @@ impl Display for EncodeError {
             }
             Self::InvalidSymbol { symbol } => {
                 write!(f, "symbol {symbol} has zero frequency or is out of range")
+            }
+            Self::InvalidState { state, min, max } => {
+                write!(f, "encoder state {state} out of range {min}..={max}")
             }
         }
     }
@@ -279,7 +291,7 @@ mod tests {
 
     #[test]
     fn display_messages_are_non_empty() {
-        let errors: [&dyn Error; 15] = [
+        let errors: [&dyn Error; 16] = [
             &SymbolError::ScaleBitsOutOfRange {
                 scale_bits: 0,
                 max: 16,
@@ -308,6 +320,11 @@ mod tests {
                 channels: 2,
             },
             &EncodeError::InvalidSymbol { symbol: 42 },
+            &EncodeError::InvalidState {
+                state: 0,
+                min: 1,
+                max: 100,
+            },
             &DecodeError::UnexpectedEof,
             &DecodeError::InvalidState { state: 0, min: 1 },
             &DecodeError::InvalidScaleBits {
