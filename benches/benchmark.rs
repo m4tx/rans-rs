@@ -1,218 +1,209 @@
-#![expect(clippy::pedantic, reason = "legacy benchmark")]
+#![expect(clippy::unwrap_used, reason = "legacy benchmark")]
+
+use std::sync::LazyLock;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use lazy_static::lazy_static;
 use rand::{RngExt, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
-use rans::b64_decoder::{B64RansDecoder, B64RansDecoderMulti};
-use rans::b64_encoder::{B64RansEncoder, B64RansEncoderMulti};
-use rans::byte_decoder::{ByteRansDecoder, ByteRansDecoderMulti};
-use rans::byte_encoder::{ByteRansEncoder, ByteRansEncoderMulti};
-use rans::{
-    RansDecSymbol, RansDecoder, RansDecoderMulti, RansEncSymbol, RansEncoder, RansEncoderMulti,
-};
+use rans::b64::B64;
+use rans::byte::Byte;
+use rans::codec::{Codec, MultiDecoder, MultiEncoder};
+use rans::{b64, byte};
 
 const TEST_DATA_LEN: usize = 256;
 const SCALE_BITS: u32 = 8;
 
-lazy_static! {
-    static ref BYTE_DATA_SINGLE: Vec<u8> = gen_data_single(ByteRansEncoder::new(1024));
-    static ref BYTE_DATA_INTERLEAVED: Vec<u8> =
-        gen_data_interleaved(ByteRansEncoderMulti::new(1024));
-    static ref B64_DATA_SINGLE: Vec<u8> = gen_data_single(B64RansEncoder::new(1024));
-    static ref B64_DATA_INTERLEAVED: Vec<u8> = gen_data_interleaved(B64RansEncoderMulti::new(1024));
-}
+const SYMBOLS: [(u32, u32); 8] = [
+    (0, 3),
+    (3, 10),
+    (13, 58),
+    (71, 34),
+    (105, 41),
+    (146, 17),
+    (163, 55),
+    (218, 38),
+];
+
+static BYTE_DATA_SINGLE: LazyLock<Vec<u8>> =
+    LazyLock::new(|| gen_data_single::<Byte>(&byte_enc_symbols()));
+static BYTE_DATA_INTERLEAVED: LazyLock<Vec<u8>> =
+    LazyLock::new(|| gen_data_interleaved::<Byte>(&byte_enc_symbols()));
+static B64_DATA_SINGLE: LazyLock<Vec<u8>> =
+    LazyLock::new(|| gen_data_single::<B64>(&b64_enc_symbols()));
+static B64_DATA_INTERLEAVED: LazyLock<Vec<u8>> =
+    LazyLock::new(|| gen_data_interleaved::<B64>(&b64_enc_symbols()));
 
 fn byte_encoder_encode_single(c: &mut Criterion) {
-    encoder_encode_single(c, "Byte", move || ByteRansEncoder::new(1024));
+    encoder_encode_single::<Byte>(c, "Byte", &byte_enc_symbols());
 }
 
 fn b64_encoder_encode_single(c: &mut Criterion) {
-    encoder_encode_single(c, "64b", move || B64RansEncoder::new(1024));
+    encoder_encode_single::<B64>(c, "64b", &b64_enc_symbols());
 }
 
-fn encoder_encode_single<T, F>(c: &mut Criterion, name: &str, f: F)
-where
-    T: RansEncoder,
-    F: Fn() -> T + Copy,
-{
-    let symbols = get_enc_symbols();
+fn encoder_encode_single<C: Codec>(c: &mut Criterion, name: &str, symbols: &[C::EncSymbol; 8]) {
     let symbol_vals = get_symbols_vals();
+    let bench_name = format!("{name} encode {TEST_DATA_LEN}syms");
 
-    c.bench_function(&format!("{} encode {}syms", name, TEST_DATA_LEN), |b| {
+    c.bench_function(&bench_name, |b| {
         b.iter_batched_ref(
-            f,
+            || MultiEncoder::<C, 1, Vec<u8>>::new(1024),
             |encoder| {
-                for i in 0..TEST_DATA_LEN {
-                    encoder.put(&symbols[symbol_vals[i]]);
+                for &v in &symbol_vals {
+                    encoder.put(symbols[v]).unwrap();
                 }
             },
             BatchSize::LargeInput,
-        )
+        );
     });
 }
 
 fn byte_encoder_encode_interleaved(c: &mut Criterion) {
-    encoder_encode_interleaved(c, "Byte", move || ByteRansEncoderMulti::<2>::new(1024));
+    encoder_encode_interleaved::<Byte>(c, "Byte", &byte_enc_symbols());
 }
 
 fn b64_encoder_encode_interleaved(c: &mut Criterion) {
-    encoder_encode_interleaved(c, "64b", move || B64RansEncoderMulti::<2>::new(1024));
+    encoder_encode_interleaved::<B64>(c, "64b", &b64_enc_symbols());
 }
 
-fn encoder_encode_interleaved<T, F>(c: &mut Criterion, name: &str, f: F)
-where
-    T: RansEncoderMulti<2>,
-    F: Fn() -> T + Copy,
-{
-    let symbols = get_enc_symbols();
+fn encoder_encode_interleaved<C: Codec>(
+    c: &mut Criterion,
+    name: &str,
+    symbols: &[C::EncSymbol; 8],
+) {
     let symbol_vals = get_symbols_vals();
+    let bench_name = format!("{name} encode {TEST_DATA_LEN}syms interleaved");
 
-    c.bench_function(
-        &format!("{} encode {}syms interleaved", name, TEST_DATA_LEN),
-        |b| {
-            b.iter_batched_ref(
-                f,
-                |encoder| {
-                    for i in 0..TEST_DATA_LEN {
-                        encoder.put_at(i & 1, &symbols[symbol_vals[i]]);
-                    }
-                },
-                BatchSize::LargeInput,
-            )
-        },
-    );
-}
-
-fn get_enc_symbols<T: RansEncSymbol>() -> [T; 8] {
-    let s1 = T::new(0, 3, SCALE_BITS);
-    let s2 = T::new(3, 10, SCALE_BITS);
-    let s3 = T::new(13, 58, SCALE_BITS);
-    let s4 = T::new(71, 34, SCALE_BITS);
-    let s5 = T::new(105, 41, SCALE_BITS);
-    let s6 = T::new(146, 17, SCALE_BITS);
-    let s7 = T::new(163, 55, SCALE_BITS);
-    let s8 = T::new(218, 38, SCALE_BITS);
-
-    [s1, s2, s3, s4, s5, s6, s7, s8]
-}
-
-fn get_dec_symbols<T: RansDecSymbol>() -> [T; 8] {
-    let s1 = T::new(0, 3);
-    let s2 = T::new(3, 10);
-    let s3 = T::new(13, 58);
-    let s4 = T::new(71, 34);
-    let s5 = T::new(105, 41);
-    let s6 = T::new(146, 17);
-    let s7 = T::new(163, 55);
-    let s8 = T::new(218, 38);
-
-    [s1, s2, s3, s4, s5, s6, s7, s8]
-}
-
-fn byte_decoder_decode_single(c: &mut Criterion) {
-    decoder_decode_single(c, "Byte", move || {
-        ByteRansDecoder::new(BYTE_DATA_SINGLE.clone())
-    });
-}
-
-fn b64_decoder_decode_single(c: &mut Criterion) {
-    decoder_decode_single(c, "64b", move || {
-        B64RansDecoder::new(B64_DATA_SINGLE.clone())
-    });
-}
-
-fn decoder_decode_single<T, F>(c: &mut Criterion, name: &str, f: F)
-where
-    T: RansDecoder,
-    F: Fn() -> T + Copy,
-{
-    let symbols = get_dec_symbols();
-    let mut symbol_vals = get_symbols_vals();
-    symbol_vals.reverse();
-
-    c.bench_function(&format!("{} decode {}syms", name, TEST_DATA_LEN), |b| {
+    c.bench_function(&bench_name, |b| {
         b.iter_batched_ref(
-            f,
-            |decoder| {
-                for i in 0..TEST_DATA_LEN {
-                    let _ = decoder.get(SCALE_BITS);
-                    decoder.advance(&symbols[symbol_vals[i]], 2);
+            || MultiEncoder::<C, 2, Vec<u8>>::new(1024),
+            |encoder| {
+                for (i, &v) in symbol_vals.iter().enumerate() {
+                    encoder.put_at(i & 1, symbols[v]).unwrap();
                 }
             },
             BatchSize::LargeInput,
-        )
+        );
+    });
+}
+
+fn byte_enc_symbols() -> [byte::EncSymbol; 8] {
+    SYMBOLS.map(|(cum, freq)| byte::EncSymbol::new(cum, freq, SCALE_BITS).unwrap())
+}
+
+fn b64_enc_symbols() -> [b64::EncSymbol; 8] {
+    SYMBOLS.map(|(cum, freq)| b64::EncSymbol::new(cum, freq, SCALE_BITS).unwrap())
+}
+
+fn byte_dec_symbols() -> [byte::DecSymbol; 8] {
+    SYMBOLS.map(|(cum, freq)| byte::DecSymbol::new(cum, freq).unwrap())
+}
+
+fn b64_dec_symbols() -> [b64::DecSymbol; 8] {
+    SYMBOLS.map(|(cum, freq)| b64::DecSymbol::new(cum, freq).unwrap())
+}
+
+fn byte_decoder_decode_single(c: &mut Criterion) {
+    decoder_decode_single::<Byte>(c, "Byte", &BYTE_DATA_SINGLE, &byte_dec_symbols());
+}
+
+fn b64_decoder_decode_single(c: &mut Criterion) {
+    decoder_decode_single::<B64>(c, "64b", &B64_DATA_SINGLE, &b64_dec_symbols());
+}
+
+fn decoder_decode_single<C: Codec>(
+    c: &mut Criterion,
+    name: &str,
+    data: &[u8],
+    symbols: &[C::DecSymbol; 8],
+) {
+    let mut symbol_vals = get_symbols_vals();
+    symbol_vals.reverse();
+    let bench_name = format!("{name} decode {TEST_DATA_LEN}syms");
+
+    c.bench_function(&bench_name, |b| {
+        b.iter_batched_ref(
+            || MultiDecoder::<C, 1>::new(data).unwrap(),
+            |decoder| {
+                for &v in &symbol_vals {
+                    let _ = decoder.get(SCALE_BITS);
+                    decoder.advance(symbols[v], SCALE_BITS).unwrap();
+                }
+            },
+            BatchSize::LargeInput,
+        );
     });
 }
 
 fn byte_decoder_decode_interleaved(c: &mut Criterion) {
-    decoder_decode_interleaved(c, "Byte", move || {
-        ByteRansDecoderMulti::new(BYTE_DATA_INTERLEAVED.clone())
-    });
+    decoder_decode_interleaved::<Byte>(c, "Byte", &BYTE_DATA_INTERLEAVED, &byte_dec_symbols());
 }
 
 fn b64_decoder_decode_interleaved(c: &mut Criterion) {
-    decoder_decode_interleaved(c, "64b", move || {
-        B64RansDecoderMulti::new(B64_DATA_INTERLEAVED.clone())
+    decoder_decode_interleaved::<B64>(c, "64b", &B64_DATA_INTERLEAVED, &b64_dec_symbols());
+}
+
+fn decoder_decode_interleaved<C: Codec>(
+    c: &mut Criterion,
+    name: &str,
+    data: &[u8],
+    symbols: &[C::DecSymbol; 8],
+) {
+    let symbol_vals = get_symbols_vals();
+    let pairs = symbol_vals.as_chunks::<2>().0;
+    let bench_name = format!("{name} decode {TEST_DATA_LEN}syms interleaved");
+
+    c.bench_function(&bench_name, |b| {
+        b.iter_batched_ref(
+            || MultiDecoder::<C, 2>::new(data).unwrap(),
+            |decoder| decode_interleaved_pairs(decoder, symbols, pairs),
+            BatchSize::LargeInput,
+        );
     });
 }
 
-fn decoder_decode_interleaved<T, F>(c: &mut Criterion, name: &str, f: F)
-where
-    T: RansDecoderMulti<2>,
-    F: Fn() -> T + Copy,
-{
-    let symbols = get_dec_symbols();
-    let mut symbol_vals = get_symbols_vals();
-    symbol_vals.reverse();
-
-    c.bench_function(
-        &format!("{} decode {}syms interleaved", name, TEST_DATA_LEN),
-        |b| {
-            b.iter_batched_ref(
-                f,
-                |decoder| {
-                    for i in (0..TEST_DATA_LEN).step_by(2) {
-                        let _ = decoder.get_at(0, SCALE_BITS);
-                        let _ = decoder.get_at(1, SCALE_BITS);
-                        decoder.advance_step_at(0, &symbols[symbol_vals[i]], SCALE_BITS);
-                        decoder.advance_step_at(1, &symbols[symbol_vals[i + 1]], SCALE_BITS);
-                        decoder.renorm_all();
-                    }
-                },
-                BatchSize::LargeInput,
-            )
-        },
-    );
+fn decode_interleaved_pairs<C: Codec>(
+    decoder: &mut MultiDecoder<'_, C, 2>,
+    symbols: &[C::DecSymbol; 8],
+    pairs: &[[usize; 2]],
+) {
+    for &[s0, s1] in pairs.iter().rev() {
+        let _ = decoder.get_at(0, SCALE_BITS);
+        let _ = decoder.get_at(1, SCALE_BITS);
+        decoder.advance_step_at(0, symbols[s0], SCALE_BITS).unwrap();
+        decoder.advance_step_at(1, symbols[s1], SCALE_BITS).unwrap();
+        decoder.renorm_all().unwrap();
+    }
 }
 
 fn get_symbols_vals() -> [usize; TEST_DATA_LEN] {
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(1337);
 
     let mut data = [0; TEST_DATA_LEN];
-    for item in data.iter_mut() {
+    for item in &mut data {
         *item = rng.random_range(0..8);
     }
 
     data
 }
 
-fn gen_data_single<T: RansEncoder>(mut encoder: T) -> Vec<u8> {
-    let enc_symbols = get_enc_symbols();
+fn gen_data_single<C: Codec>(symbols: &[C::EncSymbol; 8]) -> Vec<u8> {
+    let mut encoder = MultiEncoder::<C, 1, Vec<u8>>::new(1024);
     for sym in get_symbols_vals() {
-        encoder.put(&enc_symbols[sym]);
+        encoder.put(symbols[sym]).unwrap();
     }
 
-    encoder.data().to_owned()
+    encoder.finish().unwrap().into_vec()
 }
 
-fn gen_data_interleaved<T: RansEncoderMulti<2>>(mut encoder: T) -> Vec<u8> {
-    let enc_symbols = get_enc_symbols();
-    for sym in get_symbols_vals() {
-        encoder.put_at(sym & 1, &enc_symbols[sym]);
+fn gen_data_interleaved<C: Codec>(symbols: &[C::EncSymbol; 8]) -> Vec<u8> {
+    let mut encoder = MultiEncoder::<C, 2, Vec<u8>>::new(1024);
+    for &[s0, s1] in get_symbols_vals().as_chunks::<2>().0 {
+        encoder.put_at(1, symbols[s1]).unwrap();
+        encoder.put_at(0, symbols[s0]).unwrap();
     }
 
-    encoder.data().to_owned()
+    encoder.finish().unwrap().into_vec()
 }
 
 criterion_group!(
