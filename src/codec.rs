@@ -74,12 +74,7 @@ pub(crate) mod sealed {
 
         fn decode_table_step(state: Self::State, slot: Slot, scale_bits: u32) -> Self::State;
 
-        fn decode_table_fast(
-            state: Self::State,
-            slot: Slot,
-            scale_bits: u32,
-            rem: &mut &[u8],
-        ) -> Self::State;
+        fn renorm_table_fast(state: Self::State, scale_bits: u32, rem: &mut &[u8]) -> Self::State;
     }
 }
 
@@ -528,7 +523,10 @@ impl<C: TableCodec, const N: usize> MultiDecoder<'_, C, N> {
                 let x = states[ch];
                 let slot_idx = C::state_slot_index(x, mask);
                 chunk[ch] = syms[slot_idx];
-                states[ch] = C::decode_table_fast(x, slots[slot_idx], scale_bits, &mut rem);
+                states[ch] = C::decode_table_step(x, slots[slot_idx], scale_bits);
+            }
+            for state in &mut states {
+                *state = C::renorm_table_fast(*state, scale_bits, &mut rem);
             }
             chunk_idx += 1;
         }
@@ -999,7 +997,7 @@ mod tests {
             0
         }
 
-        fn decode_table_fast(_state: u16, _slot: Slot, _scale_bits: u32, rem: &mut &[u8]) -> u16 {
+        fn renorm_table_fast(_state: u16, _scale_bits: u32, rem: &mut &[u8]) -> u16 {
             let (&b, rest) = rem.split_first().unwrap();
             *rem = rest;
             1 + u16::from(b)

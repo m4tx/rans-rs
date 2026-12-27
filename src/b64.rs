@@ -242,8 +242,7 @@ impl sealed::TableSealed for B64 {
     }
 
     #[inline]
-    fn decode_table_fast(state: u64, slot: Slot, scale_bits: u32, rem: &mut &[u8]) -> u64 {
-        let mut next = u64::from(slot.freq) * (state >> scale_bits) + u64::from(slot.bias);
+    fn renorm_table_fast(mut next: u64, _scale_bits: u32, rem: &mut &[u8]) -> u64 {
         if next < RANS64_L
             && let Some(&bytes) = rem.first_chunk::<RENORM_BYTES>()
         {

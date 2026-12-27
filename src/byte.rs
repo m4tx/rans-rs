@@ -251,8 +251,7 @@ impl sealed::TableSealed for Byte {
     }
 
     #[inline]
-    fn decode_table_fast(state: u32, slot: Slot, scale_bits: u32, rem: &mut &[u8]) -> u32 {
-        let mut next = u32::from(slot.freq) * (state >> scale_bits) + u32::from(slot.bias);
+    fn renorm_table_fast(mut next: u32, _scale_bits: u32, rem: &mut &[u8]) -> u32 {
         while next < RANS_BYTE_L
             && let Some(&b) = rem.split_off_first()
         {
