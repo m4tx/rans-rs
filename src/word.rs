@@ -247,8 +247,7 @@ impl sealed::TableSealed for Word {
     }
 
     #[inline]
-    fn decode_table_fast(state: u32, slot: Slot, scale_bits: u32, rem: &mut &[u8]) -> u32 {
-        let mut next = u32::from(slot.freq) * (state >> scale_bits) + u32::from(slot.bias);
+    fn renorm_table_fast(mut next: u32, _scale_bits: u32, rem: &mut &[u8]) -> u32 {
         if next < RANS_WORD_L
             && let Some(&bytes) = rem.first_chunk::<RENORM_BYTES>()
         {
