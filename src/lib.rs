@@ -53,15 +53,8 @@
 //! decoder.advance(&symbol1, SCALE_BITS);
 //! ```
 
-#![deny(
-    missing_docs,
-    missing_debug_implementations,
-    trivial_numeric_casts,
-    unreachable_pub,
-    unstable_features,
-    unused_import_braces,
-    unused_qualifications
-)]
+#![warn(missing_docs, rustdoc::missing_crate_level_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub use decoder::*;
 pub use encoder::*;

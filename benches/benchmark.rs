@@ -1,6 +1,8 @@
-use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
+#![expect(clippy::pedantic, reason = "legacy benchmark")]
+
+use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use lazy_static::lazy_static;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use rans::b64_decoder::{B64RansDecoder, B64RansDecoderMulti};
 use rans::b64_encoder::{B64RansEncoder, B64RansEncoderMulti};
@@ -189,7 +191,7 @@ fn get_symbols_vals() -> [usize; TEST_DATA_LEN] {
 
     let mut data = [0; TEST_DATA_LEN];
     for item in data.iter_mut() {
-        *item = rng.gen_range(0..8);
+        *item = rng.random_range(0..8);
     }
 
     data

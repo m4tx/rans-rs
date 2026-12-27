@@ -1,7 +1,9 @@
+#![expect(clippy::pedantic, reason = "legacy FFI wrapper")]
+
 use std::mem::MaybeUninit;
 use std::slice;
 
-use crate::encoder::{check_enc_pointer, RansEncSymbol, RansEncoder, RansEncoderMulti};
+use crate::encoder::{RansEncSymbol, RansEncoder, RansEncoderMulti, check_enc_pointer};
 
 /// Multi-stream interleaved rANS encoder - 64-bit version.
 #[derive(Debug)]
@@ -23,8 +25,8 @@ impl<const N: usize> B64RansEncoderMulti<N> {
     ///
     /// # Examples
     /// ```
-    /// use rans::b64_encoder::B64RansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::b64_encoder::B64RansEncoderMulti;
     ///
     /// let encoder = B64RansEncoderMulti::<2>::new(1024);
     /// assert_eq!(encoder.data(), []);
@@ -114,7 +116,7 @@ impl<const N: usize> RansEncoderMulti<N> for B64RansEncoderMulti<N> {
 impl RansEncoder for B64RansEncoderMulti<1> {}
 
 /// rANS encoder symbol - 64-bit version.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct B64RansEncSymbol {
     symbol: ryg_rans_sys::rans_64::Rans64EncSymbol,
     scale_bits: u32,
@@ -122,7 +124,6 @@ pub struct B64RansEncSymbol {
 
 impl RansEncSymbol for B64RansEncSymbol {
     #[inline]
-    #[must_use]
     fn new(cum_freq: u32, freq: u32, scale_bits: u32) -> Self {
         unsafe {
             let mut symbol = MaybeUninit::uninit();

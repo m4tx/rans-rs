@@ -1,4 +1,9 @@
-#![allow(clippy::new_without_default)]
+#![expect(
+    clippy::new_without_default,
+    clippy::pedantic,
+    clippy::unwrap_used,
+    reason = "legacy example"
+)]
 
 use rans::byte_decoder::{ByteRansDecSymbol, ByteRansDecoderMulti};
 use rans::byte_encoder::{ByteRansEncSymbol, ByteRansEncoderMulti};
@@ -19,7 +24,7 @@ impl Context {
     pub fn as_integer_cum_freqs(&self, scale_bits: u8) -> Vec<u32> {
         let total: u32 = 1 << scale_bits;
 
-        let mut result = self
+        let mut result: Vec<u32> = self
             .symbol_prob
             .iter()
             .map(|&x| x * total as f32)
@@ -38,7 +43,7 @@ impl Context {
         result
     }
 
-    fn fix_zero_freqs(result: &mut Vec<u32>) {
+    fn fix_zero_freqs(result: &mut [u32]) {
         let mut zero_count = 0;
         for freq in result.iter_mut() {
             if *freq == 0 {
@@ -61,7 +66,7 @@ impl Context {
         }
     }
 
-    pub fn cum_freq_to_freq(cum_freq: &mut Vec<u32>, total: u32) {
+    pub fn cum_freq_to_freq(cum_freq: &mut [u32], total: u32) {
         for i in 0..cum_freq.len() - 1 {
             cum_freq[i] = cum_freq[i + 1] - cum_freq[i];
         }
@@ -69,7 +74,7 @@ impl Context {
         *last = total - *last;
     }
 
-    pub fn freq_to_cum_freq(freq: &mut Vec<u32>) {
+    pub fn freq_to_cum_freq(freq: &mut [u32]) {
         let mut acc: u32 = 0;
         for val in freq {
             let old_val = *val;
@@ -172,6 +177,7 @@ impl RansDecContext {
     }
 }
 
+#[derive(Debug)]
 pub struct DoubleDecompressor<'a> {
     decoder: ByteRansDecoderMulti<'a, 2>,
 }

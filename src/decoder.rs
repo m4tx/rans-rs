@@ -9,8 +9,8 @@ pub trait RansDecoderMulti<const N: usize> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_decoder::ByteRansDecoderMulti;
     /// use rans::RansDecoderMulti;
+    /// use rans::byte_decoder::ByteRansDecoderMulti;
     ///
     /// let mut decoder = ByteRansDecoderMulti::<2>::new([2, 0, 0, 1, 0, 0, 0, 1]);
     /// assert_eq!(decoder.get_at(0, 2), 2);
@@ -151,8 +151,8 @@ pub trait RansDecSymbol {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_decoder::ByteRansDecSymbol;
     /// use rans::RansDecSymbol;
+    /// use rans::byte_decoder::ByteRansDecSymbol;
     ///
     /// let _symbol = ByteRansDecSymbol::new(0, 2);
     /// ```
@@ -163,8 +163,8 @@ pub trait RansDecSymbol {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_decoder::ByteRansDecSymbol;
     /// use rans::RansDecSymbol;
+    /// use rans::byte_decoder::ByteRansDecSymbol;
     ///
     /// let symbol = ByteRansDecSymbol::new(0, 2);
     /// assert_eq!(symbol.cum_freq(), 0);
@@ -176,8 +176,8 @@ pub trait RansDecSymbol {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_decoder::ByteRansDecSymbol;
     /// use rans::RansDecSymbol;
+    /// use rans::byte_decoder::ByteRansDecSymbol;
     ///
     /// let symbol = ByteRansDecSymbol::new(0, 2);
     /// assert_eq!(symbol.freq(), 2);
@@ -194,6 +194,7 @@ macro_rules! check_dec_pointer {
 pub(crate) use check_dec_pointer;
 
 #[cfg(test)]
+#[expect(clippy::pedantic, reason = "legacy tests")]
 pub(crate) mod tests {
     use std::fmt::Debug;
 

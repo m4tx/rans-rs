@@ -41,8 +41,8 @@ pub trait RansEncoderMulti<const N: usize> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::byte_encoder::ByteRansEncoderMulti;
     ///
     /// let mut encoder = ByteRansEncoderMulti::<2>::new(1024);
     /// assert_eq!(encoder.data(), []);
@@ -55,8 +55,8 @@ pub trait RansEncoderMulti<const N: usize> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::byte_encoder::ByteRansEncoderMulti;
     ///
     /// let mut encoder = ByteRansEncoderMulti::<2>::new(1024);
     /// assert_eq!(encoder.data(), []);
@@ -73,8 +73,8 @@ pub trait RansEncoderMulti<const N: usize> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::byte_encoder::ByteRansEncoderMulti;
     ///
     /// let encoder = ByteRansEncoderMulti::<2>::new(1024);
     /// assert_eq!(encoder.data(), []);
@@ -86,8 +86,8 @@ pub trait RansEncoderMulti<const N: usize> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::byte_encoder::ByteRansEncoderMulti;
     ///
     /// let encoder = ByteRansEncoderMulti::<2>::new(1024);
     /// assert_eq!(encoder.len(), 0);
@@ -102,8 +102,8 @@ pub trait RansEncoderMulti<const N: usize> {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncoderMulti;
     /// use rans::RansEncoderMulti;
+    /// use rans::byte_encoder::ByteRansEncoderMulti;
     ///
     /// let encoder = ByteRansEncoderMulti::<2>::new(1024);
     /// assert!(encoder.is_empty());
@@ -157,8 +157,8 @@ pub trait RansEncSymbol {
     ///
     /// # Examples
     /// ```
-    /// use rans::byte_encoder::ByteRansEncSymbol;
     /// use rans::RansEncSymbol;
+    /// use rans::byte_encoder::ByteRansEncSymbol;
     ///
     /// let _symbol = ByteRansEncSymbol::new(0, 1, 4);
     /// ```
@@ -174,6 +174,7 @@ macro_rules! check_enc_pointer {
 pub(crate) use check_enc_pointer;
 
 #[cfg(test)]
+#[expect(clippy::pedantic, reason = "legacy tests")]
 pub(crate) mod tests {
     use std::fmt::Debug;
 

@@ -25,8 +25,8 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            MutCow::Borrowed(ref b) => Debug::fmt(b, f),
-            MutCow::Owned(ref o) => Debug::fmt(o, f),
+            MutCow::Borrowed(b) => Debug::fmt(b, f),
+            MutCow::Owned(o) => Debug::fmt(o, f),
         }
     }
 }
@@ -61,7 +61,7 @@ impl Deref for MutCow<'_, [u8]> {
     fn deref(&self) -> &Self::Target {
         match self {
             MutCow::Borrowed(reference) => reference,
-            MutCow::Owned(ref owned) => owned.borrow(),
+            MutCow::Owned(owned) => owned.borrow(),
         }
     }
 }
@@ -76,6 +76,7 @@ impl DerefMut for MutCow<'_, [u8]> {
 }
 
 #[cfg(test)]
+#[expect(clippy::pedantic, reason = "legacy tests")]
 mod tests {
     use crate::mut_cow::MutCow;
 
