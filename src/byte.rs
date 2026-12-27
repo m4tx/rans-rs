@@ -193,14 +193,15 @@ impl sealed::Sealed for Byte {
     }
 
     #[inline]
-    fn encode_symbol_fast(mut x: u32, symbol: EncSymbol, slice: &mut [u8], pos: &mut usize) -> u32 {
+    fn encode_symbol_fast(mut x: u32, symbol: EncSymbol, mut rem: &mut [u8]) -> (u32, &mut [u8]) {
         let x_max = symbol.x_max.get();
-        while x >= x_max {
-            *pos -= 1;
-            slice[*pos] = x.to_le_bytes()[0];
+        while x >= x_max
+            && let Some(last) = rem.split_off_last_mut()
+        {
+            *last = x.to_le_bytes()[0];
             x >>= RENORM_BITS;
         }
-        symbol.rcp.encode_step(x)
+        (symbol.rcp.encode_step(x), rem)
     }
 
     #[inline]
@@ -250,17 +251,12 @@ impl sealed::TableSealed for Byte {
     }
 
     #[inline]
-    fn decode_table_fast(
-        state: u32,
-        slot: Slot,
-        scale_bits: u32,
-        data: &[u8],
-        pos: &mut usize,
-    ) -> u32 {
+    fn decode_table_fast(state: u32, slot: Slot, scale_bits: u32, rem: &mut &[u8]) -> u32 {
         let mut next = u32::from(slot.freq) * (state >> scale_bits) + u32::from(slot.bias);
-        while next < RANS_BYTE_L {
-            next = (next << RENORM_BITS) | u32::from(data[*pos]);
-            *pos += 1;
+        while next < RANS_BYTE_L
+            && let Some(&b) = rem.split_off_first()
+        {
+            next = (next << RENORM_BITS) | u32::from(b);
         }
         next
     }

@@ -176,13 +176,16 @@ impl sealed::Sealed for B64 {
     }
 
     #[inline]
-    fn encode_symbol_fast(mut x: u64, symbol: EncSymbol, slice: &mut [u8], pos: &mut usize) -> u64 {
-        if x >= symbol.x_max.get() {
-            *pos -= RENORM_BYTES;
-            slice[*pos..*pos + RENORM_BYTES].copy_from_slice(&x.to_le_bytes()[..RENORM_BYTES]);
+    fn encode_symbol_fast(mut x: u64, symbol: EncSymbol, mut rem: &mut [u8]) -> (u64, &mut [u8]) {
+        if x >= symbol.x_max.get()
+            && let Some(slot) = rem.last_chunk_mut::<RENORM_BYTES>()
+        {
+            let [b0, b1, b2, b3, ..] = x.to_le_bytes();
+            *slot = [b0, b1, b2, b3];
+            rem = rem.split_at_mut(rem.len() - RENORM_BYTES).0;
             x >>= RENORM_BITS;
         }
-        symbol.rcp.encode_step(x)
+        (symbol.rcp.encode_step(x), rem)
     }
 
     #[inline]
@@ -239,19 +242,13 @@ impl sealed::TableSealed for B64 {
     }
 
     #[inline]
-    fn decode_table_fast(
-        state: u64,
-        slot: Slot,
-        scale_bits: u32,
-        data: &[u8],
-        pos: &mut usize,
-    ) -> u64 {
+    fn decode_table_fast(state: u64, slot: Slot, scale_bits: u32, rem: &mut &[u8]) -> u64 {
         let mut next = u64::from(slot.freq) * (state >> scale_bits) + u64::from(slot.bias);
-        if next < RANS64_L {
-            let word =
-                u32::from_le_bytes([data[*pos], data[*pos + 1], data[*pos + 2], data[*pos + 3]]);
-            next = (next << RENORM_BITS) | u64::from(word);
-            *pos += RENORM_BYTES;
+        if next < RANS64_L
+            && let Some(&bytes) = rem.first_chunk::<RENORM_BYTES>()
+        {
+            next = (next << RENORM_BITS) | u64::from(u32::from_le_bytes(bytes));
+            *rem = &rem[RENORM_BYTES..];
         }
         next
     }
