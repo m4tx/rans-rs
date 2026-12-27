@@ -59,6 +59,7 @@
 pub use buffer::Encoded;
 pub use decoder::*;
 pub use encoder::*;
+pub use table::{Slot, SlotTable, SlotTable8, SlotTable12, normalize_frequencies};
 
 /// 64-bit rANS decoder.
 pub mod b64_decoder;
@@ -76,3 +77,4 @@ pub mod error;
 /// unified way.
 pub mod mut_cow;
 mod reciprocal;
+pub mod table;
