@@ -49,9 +49,8 @@ pub(crate) mod sealed {
         fn encode_symbol_fast(
             state: Self::State,
             symbol: Self::EncSymbol,
-            slice: &mut [u8],
-            pos: &mut usize,
-        ) -> Self::State;
+            rem: &mut [u8],
+        ) -> (Self::State, &mut [u8]);
 
         fn get_slot(state: Self::State, scale_bits: u32) -> u32;
 
@@ -79,8 +78,7 @@ pub(crate) mod sealed {
             state: Self::State,
             slot: Slot,
             scale_bits: u32,
-            data: &[u8],
-            pos: &mut usize,
+            rem: &mut &[u8],
         ) -> Self::State;
     }
 }
@@ -229,25 +227,24 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
     ) -> Result<(), EncodeError> {
         let min_headroom = C::MAX_RENORM_BYTES * N;
         let mut states = self.states;
-        let mut pos = self.pos;
-        let slice = self.buf.as_mut_slice();
+        let mut rem = &mut self.buf.as_mut_slice()[..self.pos];
 
-        while pos >= min_headroom
+        while rem.len() >= min_headroom
             && let Some((chunk, head)) = chunks.split_last()
         {
             for ch in (0..N).rev() {
                 let Ok(sym) = lookup_enc_symbol::<C>(symbols, chunk[ch]) else {
                     self.states = states;
-                    self.pos = pos;
+                    self.pos = rem.len();
                     return Err(EncodeError::InvalidSymbol { symbol: chunk[ch] });
                 };
-                states[ch] = C::encode_symbol_fast(states[ch], sym, slice, &mut pos);
+                (states[ch], rem) = C::encode_symbol_fast(states[ch], sym, rem);
             }
             *chunks = head;
         }
 
         self.states = states;
-        self.pos = pos;
+        self.pos = rem.len();
         Ok(())
     }
 
@@ -522,22 +519,22 @@ impl<C: TableCodec, const N: usize> MultiDecoder<'_, C, N> {
         let min_tail = C::MAX_TABLE_RENORM_BYTES * N;
 
         let mut states = self.states;
-        let mut pos = self.pos;
+        let mut rem = &data[self.pos..];
         let mut chunk_idx = 0;
 
-        while chunk_idx < chunks.len() && data.len().saturating_sub(pos) >= min_tail {
+        while chunk_idx < chunks.len() && rem.len() >= min_tail {
             let chunk = &mut chunks[chunk_idx];
             for ch in 0..N {
                 let x = states[ch];
                 let slot_idx = C::state_slot_index(x, mask);
                 chunk[ch] = syms[slot_idx];
-                states[ch] = C::decode_table_fast(x, slots[slot_idx], scale_bits, data, &mut pos);
+                states[ch] = C::decode_table_fast(x, slots[slot_idx], scale_bits, &mut rem);
             }
             chunk_idx += 1;
         }
 
         self.states = states;
-        self.pos = pos;
+        self.pos = data.len() - rem.len();
         chunk_idx
     }
 
@@ -954,15 +951,10 @@ mod tests {
             Ok(1 + symbol.start)
         }
 
-        fn encode_symbol_fast(
-            state: u16,
-            symbol: MockSymbol,
-            slice: &mut [u8],
-            pos: &mut usize,
-        ) -> u16 {
-            *pos -= 1;
-            slice[*pos] = u8::try_from(state - 1).unwrap();
-            1 + symbol.start
+        fn encode_symbol_fast(state: u16, symbol: MockSymbol, rem: &mut [u8]) -> (u16, &mut [u8]) {
+            let (head, last) = rem.split_at_mut(rem.len() - 1);
+            last[0] = u8::try_from(state - 1).unwrap();
+            (1 + symbol.start, head)
         }
 
         fn get_slot(state: u16, scale_bits: u32) -> u32 {
@@ -1007,15 +999,9 @@ mod tests {
             0
         }
 
-        fn decode_table_fast(
-            _state: u16,
-            _slot: Slot,
-            _scale_bits: u32,
-            data: &[u8],
-            pos: &mut usize,
-        ) -> u16 {
-            let b = data[*pos];
-            *pos += 1;
+        fn decode_table_fast(_state: u16, _slot: Slot, _scale_bits: u32, rem: &mut &[u8]) -> u16 {
+            let (&b, rest) = rem.split_first().unwrap();
+            *rem = rest;
             1 + u16::from(b)
         }
     }
