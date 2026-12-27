@@ -66,3 +66,4 @@ mod reciprocal;
 pub mod table;
 #[cfg(test)]
 mod test_util;
+pub mod word;
