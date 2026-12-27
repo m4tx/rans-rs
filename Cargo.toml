@@ -3,7 +3,7 @@ name = "rans"
 version = "0.4.0"
 edition = "2024"
 description = "rANS (range variant of Asymmetric Numeral Systems) encoder and decoder"
-categories = ["encoding", "compression"]
+categories = ["encoding", "compression", "no-std", "no-std::no-alloc"]
 authors = ["Mateusz Maćkowski <mateusz@mackowski.org>"]
 keywords = ["ANS", "coding", "compression", "entropy", "arithmetic"]
 readme = "README.md"
@@ -19,9 +19,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 [features]
 default = ["alloc"]
 alloc = []
-
-[dependencies]
-ryg-rans-sys = { version = "1.2.0", features = ["byte", "64"] }
 
 [dev-dependencies]
 criterion = "0.8.0"
