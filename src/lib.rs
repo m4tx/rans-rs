@@ -62,6 +62,7 @@ pub use decoder::*;
 pub use encoder::*;
 pub use table::{Slot, SlotTable, SlotTable8, SlotTable12, normalize_frequencies};
 
+pub mod b64;
 /// 64-bit rANS decoder.
 pub mod b64_decoder;
 /// 64-bit rANS encoder.
