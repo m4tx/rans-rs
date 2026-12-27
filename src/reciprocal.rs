@@ -3,7 +3,6 @@
 //! Precomputing a reciprocal per symbol replaces integer division `x / freq`
 //! with a widening multiply and shift (Alverson's method, matching `ryg_rans`).
 
-#![cfg_attr(not(test), expect(dead_code, reason = "used by codec modules"))]
 #![expect(
     clippy::cast_possible_truncation,
     reason = "fixed-point reciprocal math narrows proven-in-range values"

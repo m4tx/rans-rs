@@ -4,7 +4,7 @@
 #[path = "../src/test_util.rs"]
 mod test_util;
 
-use rans::{b64, byte};
+use rans::{SlotTable12, b64, byte, word};
 use test_util::xorshift_seq;
 
 const BYTE_SINGLE_64: &[u8] = &[
@@ -199,6 +199,33 @@ fn b64_scale31_freq1_matches_ryg_rans() {
             dec.advance(d1, 31).unwrap();
         }
     }
+    dec.finish().unwrap();
+}
+
+const WORD_INTERLEAVED4_128: &[u8] = &[
+    35, 103, 3, 0, 12, 114, 4, 0, 152, 86, 11, 0, 0, 0, 80, 0, 0, 128, 212, 201, 1, 0, 0, 192, 9,
+    160, 36, 176, 13, 195, 0, 131, 207, 42, 5, 240, 54, 96, 108, 117, 144, 16, 235, 92, 0, 16, 20,
+    199, 48, 255, 0, 16, 4, 0, 0, 144, 219, 157, 126, 57, 29, 1, 32, 160, 29, 153, 120, 189, 82,
+    169, 0, 224, 0, 176, 0, 144, 139, 112, 140, 91, 0, 208, 24, 15, 192, 126, 9, 128, 2, 16,
+];
+
+#[test]
+fn word_interleaved4_128_matches_ryg_rans() {
+    let freqs = [1u32, 15, 240, 512, 1024, 900, 800, 604];
+    let mut syms = [None; 8];
+    word::EncSymbol::from_frequencies(&freqs, 12, &mut syms).unwrap();
+    let table = SlotTable12::from_frequencies(&freqs).unwrap();
+    let seq = xorshift_seq::<128>(0x1234_5678, 8);
+
+    let mut enc = word::MultiEncoder::<4, _>::with_buffer([0u8; 1024]);
+    enc.put_slice(&syms, &seq).unwrap();
+    let encoded = enc.finish().unwrap();
+    assert_eq!(&*encoded, WORD_INTERLEAVED4_128);
+
+    let mut dec = word::MultiDecoder::<4>::new(&encoded).unwrap();
+    let mut out = [0u8; 128];
+    dec.decode_slice(&table, &mut out).unwrap();
+    assert_eq!(out, seq);
     dec.finish().unwrap();
 }
 
