@@ -57,6 +57,7 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub use buffer::Encoded;
+pub use codec::{MultiDecoder, MultiEncoder};
 pub use decoder::*;
 pub use encoder::*;
 pub use table::{Slot, SlotTable, SlotTable8, SlotTable12, normalize_frequencies};
@@ -70,6 +71,7 @@ pub mod buffer;
 pub mod byte_decoder;
 /// Byte-aligned rANS encoder.
 pub mod byte_encoder;
+pub mod codec;
 mod decoder;
 mod encoder;
 pub mod error;
