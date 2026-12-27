@@ -16,6 +16,10 @@ rust-version = "1.88"
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
+[features]
+default = ["alloc"]
+alloc = []
+
 [dependencies]
 ryg-rans-sys = { version = "1.2.0", features = ["byte", "64"] }
 
