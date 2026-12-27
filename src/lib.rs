@@ -69,6 +69,7 @@ pub mod byte_decoder;
 pub mod byte_encoder;
 mod decoder;
 mod encoder;
+pub mod error;
 /// `MutCow` smart pointer to work with mutably-borrowed/owned data in a
 /// unified way.
 pub mod mut_cow;
