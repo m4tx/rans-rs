@@ -8,13 +8,19 @@
 //!
 //! # Types of encoders/decoders in this crate
 //! * [`byte`] has a byte-aligned rANS encoder/decoder.
+//! * [`word`] emits 16-bit little-endian words (`scale_bits <= 15`) with
+//!   single-step renormalization and [`SlotTable`] decoding.
 //! * [`b64`] is a 64-bit version that emits entire 32-bit words at a time. It
-//!   might be faster than byte-aligned variant on 64-bit architectures, and
+//!   might be faster than the byte-aligned variant on 64-bit architectures, and
 //!   also makes for a very precise arithmetic coder (i.e. it gets quite close
-//!   to entropy). The trade-off is that this version will be slower on 32-bit
-//!   machines, and the output bitstream is not endian-neutral.
+//!   to entropy). The output bitstream is always little-endian (matching
+//!   `ryg_rans` on little-endian hosts).
 //!
 //! See the [ryg_rans](https://github.com/rygorous/ryg_rans) repository for more details.
+//!
+//! # Features
+//! * `alloc` (default): `Vec<u8>` buffer support (`::new(cap)` and
+//!   `Encoded::into_vec`).
 //!
 //! # See also
 //! * [rANS on Wikipedia](https://en.wikipedia.org/wiki/Asymmetric_numeral_systems#Range_variants_(rANS)_and_streaming)
@@ -67,3 +73,8 @@ pub mod table;
 #[cfg(test)]
 mod test_util;
 pub mod word;
+
+// test the Rust code in README.md
+#[cfg(all(doctest, feature = "alloc"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
