@@ -109,6 +109,10 @@ impl<C: Codec, const N: usize> MultiEncoder<C, N, Vec<u8>> {
 
     /// Creates a `Vec<u8>`-backed encoder seeded with custom channel states.
     ///
+    /// Streams encoded from custom states end at those states rather than `L`,
+    /// so verify them with [`MultiDecoder::finish_with_states`] instead of
+    /// [`MultiDecoder::finish`].
+    ///
     /// # Errors
     ///
     /// Returns [`EncodeError::InvalidState`] if any state is outside `[L, b *
@@ -129,6 +133,10 @@ impl<C: Codec, const N: usize> MultiEncoder<C, N, Vec<u8>> {
 impl<C: Codec> MultiEncoder<C, 1, Vec<u8>> {
     /// Creates a single-stream `Vec<u8>`-backed encoder seeded with a custom
     /// state.
+    ///
+    /// Streams encoded from a custom state end at that state rather than `L`,
+    /// so verify them with [`MultiDecoder::finish_with_state`] instead of
+    /// [`MultiDecoder::finish`].
     ///
     /// # Errors
     ///
@@ -159,6 +167,10 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
 
     /// Creates an encoder writing backwards into `buffer`, seeded with custom
     /// channel states.
+    ///
+    /// Streams encoded from custom states end at those states rather than `L`,
+    /// so verify them with [`MultiDecoder::finish_with_states`] instead of
+    /// [`MultiDecoder::finish`].
     ///
     /// # Errors
     ///
@@ -348,6 +360,10 @@ impl<C: Codec, B: EncodeBuffer> MultiEncoder<C, 1, B> {
     /// Creates a single-stream encoder writing backwards into `buffer`, seeded
     /// with a custom state.
     ///
+    /// Streams encoded from a custom state end at that state rather than `L`,
+    /// so verify them with [`MultiDecoder::finish_with_state`] instead of
+    /// [`MultiDecoder::finish`].
+    ///
     /// # Errors
     ///
     /// Returns [`EncodeError::InvalidState`] if `state` is outside `[L, b *
@@ -433,7 +449,15 @@ impl<'a, C: Codec, const N: usize> MultiDecoder<'a, C, N> {
     #[must_use]
     #[inline]
     pub fn is_finished(&self) -> bool {
-        self.pos == self.data.len() && self.states == [C::INITIAL_STATE; N]
+        self.is_finished_with_states(&[C::INITIAL_STATE; N])
+    }
+
+    /// Returns `true` if all input bytes were consumed and every channel
+    /// matches `expected`.
+    #[must_use]
+    #[inline]
+    pub fn is_finished_with_states(&self, expected: &[C::State; N]) -> bool {
+        self.pos == self.data.len() && self.states == *expected
     }
 
     /// Checks that all input bytes were consumed and every channel returned
@@ -445,17 +469,32 @@ impl<'a, C: Codec, const N: usize> MultiDecoder<'a, C, N> {
     /// if the stream did not end cleanly.
     #[inline]
     pub fn finish(self) -> Result<(), DecodeError> {
+        self.finish_with_states(&[C::INITIAL_STATE; N])
+    }
+
+    /// Checks that all input bytes were consumed and every channel returned
+    /// to `expected`.
+    ///
+    /// Use this for streams encoded with [`MultiEncoder::with_states`] or
+    /// [`MultiEncoder::with_buffer_and_states`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DecodeError::TrailingData`] or [`DecodeError::InvalidState`]
+    /// if the stream did not end cleanly.
+    #[inline]
+    pub fn finish_with_states(self, expected: &[C::State; N]) -> Result<(), DecodeError> {
         let remaining = self.data.len() - self.pos;
         if remaining > 0 {
             return Err(DecodeError::TrailingData { remaining });
         }
-        for state in self.states {
-            if state != C::INITIAL_STATE {
-                let expected = C::state_to_u64(C::INITIAL_STATE);
+        for (&state, &target) in self.states.iter().zip(expected) {
+            if state != target {
+                let target_u64 = C::state_to_u64(target);
                 return Err(DecodeError::InvalidState {
                     state: C::state_to_u64(state),
-                    min: expected,
-                    max: expected,
+                    min: target_u64,
+                    max: target_u64,
                 });
             }
         }
@@ -694,6 +733,29 @@ impl<C: Codec> MultiDecoder<'_, C, 1> {
     #[inline]
     pub fn renorm(&mut self) -> Result<(), DecodeError> {
         self.renorm_at(0)
+    }
+
+    /// Returns `true` if all input bytes were consumed and the state matches
+    /// `expected`.
+    #[must_use]
+    #[inline]
+    pub fn is_finished_with_state(&self, expected: C::State) -> bool {
+        self.is_finished_with_states(&[expected])
+    }
+
+    /// Checks that all input bytes were consumed and the state returned to
+    /// `expected`.
+    ///
+    /// Use this for streams encoded with [`MultiEncoder::with_state`] or
+    /// [`MultiEncoder::with_buffer_and_state`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DecodeError::TrailingData`] or [`DecodeError::InvalidState`]
+    /// if the stream did not end cleanly.
+    #[inline]
+    pub fn finish_with_state(self, expected: C::State) -> Result<(), DecodeError> {
+        self.finish_with_states(&[expected])
     }
 }
 
@@ -957,6 +1019,24 @@ mod tests {
                 state: 2,
                 min: 1,
                 max: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn decoder_finish_with_state_verifies_custom_seed() {
+        let dec = MultiDecoder::<MockCodec, 1>::new(&[42, 0]).unwrap();
+        assert!(dec.is_finished_with_state(42));
+        assert!(!dec.is_finished_with_state(7));
+        dec.finish_with_state(42).unwrap();
+
+        let dec = MultiDecoder::<MockCodec, 1>::new(&[42, 0]).unwrap();
+        assert_eq!(
+            dec.finish_with_state(7),
+            Err(DecodeError::InvalidState {
+                state: 42,
+                min: 7,
+                max: 7,
             })
         );
     }
