@@ -497,6 +497,15 @@ mod tests {
         let mut enc = Encoder::with_buffer_and_state([0u8; 64], final_state).unwrap();
         assert_eq!(enc.states(), &[final_state]);
         enc.put_slice(&syms, &decoded[..count]).unwrap();
-        assert_eq!(enc.finish().unwrap().as_slice(), &seed_stream);
+        let reencoded = enc.finish().unwrap();
+        assert_eq!(reencoded.as_slice(), &seed_stream);
+
+        let mut verify = Decoder::new(&reencoded).unwrap();
+        let mut round_tripped = [0u8; 64];
+        verify
+            .decode_slice(&table, &mut round_tripped[..count])
+            .unwrap();
+        assert_eq!(&round_tripped[..count], &decoded[..count]);
+        verify.finish_with_state(final_state).unwrap();
     }
 }
