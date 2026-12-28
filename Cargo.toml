@@ -21,14 +21,7 @@ default = ["alloc"]
 alloc = []
 
 [dev-dependencies]
-criterion = "0.8.0"
-rand = "0.10.1"
-rand_xoshiro = "0.8.0"
 version-sync = "0.9"
-
-[[bench]]
-name = "benchmark"
-harness = false
 
 [lints.rust]
 deprecated_safe = "warn"
