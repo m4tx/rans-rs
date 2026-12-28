@@ -195,11 +195,20 @@ impl sealed::Sealed for Byte {
     #[inline]
     fn encode_symbol_fast(mut x: u32, symbol: EncSymbol, mut rem: &mut [u8]) -> (u32, &mut [u8]) {
         let x_max = symbol.x_max.get();
-        while x >= x_max
-            && let Some(last) = rem.split_off_last_mut()
-        {
+        if let Some(last) = rem.last_mut() {
+            let emit = x >= x_max;
             *last = x.to_le_bytes()[0];
-            x >>= RENORM_BITS;
+            let len = rem.len();
+            let new_len = if emit { len - 1 } else { len };
+            rem = rem.split_at_mut(new_len).0;
+            x = if emit { x >> RENORM_BITS } else { x };
+            // rare 2nd/3rd byte renorm when freq is small or scale_bits > 8
+            while x >= x_max
+                && let Some(last) = rem.split_off_last_mut()
+            {
+                *last = x.to_le_bytes()[0];
+                x >>= RENORM_BITS;
+            }
         }
         (symbol.rcp.encode_step(x), rem)
     }
@@ -251,11 +260,19 @@ impl sealed::TableSealed for Byte {
     }
 
     #[inline]
-    fn renorm_table_fast(mut next: u32, _scale_bits: u32, rem: &mut &[u8]) -> u32 {
-        while next < RANS_BYTE_L
-            && let Some(&b) = rem.split_off_first()
-        {
-            next = (next << RENORM_BITS) | u32::from(b);
+    fn renorm_table_fast(mut next: u32, scale_bits: u32, rem: &mut &[u8]) -> u32 {
+        if let Some(&[b0, b1]) = rem.first_chunk::<MAX_TABLE_RENORM_BYTES>() {
+            let need1 = next < RANS_BYTE_L;
+            let need2 = scale_bits > RENORM_BITS && next < (RANS_BYTE_L >> RENORM_BITS);
+            let s1 = (next << RENORM_BITS) | u32::from(b0);
+            next = if need1 { s1 } else { next };
+            let mut adv = usize::from(need1);
+            if scale_bits > RENORM_BITS {
+                let s2 = (next << RENORM_BITS) | u32::from(b1);
+                next = if need2 { s2 } else { next };
+                adv += usize::from(need2);
+            }
+            *rem = &rem[adv..];
         }
         next
     }

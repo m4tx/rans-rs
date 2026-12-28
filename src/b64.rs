@@ -177,13 +177,14 @@ impl sealed::Sealed for B64 {
 
     #[inline]
     fn encode_symbol_fast(mut x: u64, symbol: EncSymbol, mut rem: &mut [u8]) -> (u64, &mut [u8]) {
-        if x >= symbol.x_max.get()
-            && let Some(slot) = rem.last_chunk_mut::<RENORM_BYTES>()
-        {
+        if let Some(slot) = rem.last_chunk_mut::<RENORM_BYTES>() {
+            let emit = x >= symbol.x_max.get();
             let [b0, b1, b2, b3, ..] = x.to_le_bytes();
             *slot = [b0, b1, b2, b3];
-            rem = rem.split_at_mut(rem.len() - RENORM_BYTES).0;
-            x >>= RENORM_BITS;
+            let len = rem.len();
+            let new_len = if emit { len - RENORM_BYTES } else { len };
+            rem = rem.split_at_mut(new_len).0;
+            x = if emit { x >> RENORM_BITS } else { x };
         }
         (symbol.rcp.encode_step(x), rem)
     }
@@ -243,11 +244,12 @@ impl sealed::TableSealed for B64 {
 
     #[inline]
     fn renorm_table_fast(mut next: u64, _scale_bits: u32, rem: &mut &[u8]) -> u64 {
-        if next < RANS64_L
-            && let Some(&bytes) = rem.first_chunk::<RENORM_BYTES>()
-        {
-            next = (next << RENORM_BITS) | u64::from(u32::from_le_bytes(bytes));
-            *rem = &rem[RENORM_BYTES..];
+        if let Some(&bytes) = rem.first_chunk::<RENORM_BYTES>() {
+            let word = u32::from_le_bytes(bytes);
+            let need = next < RANS64_L;
+            let refilled = (next << RENORM_BITS) | u64::from(word);
+            next = if need { refilled } else { next };
+            *rem = &rem[usize::from(need) * RENORM_BYTES..];
         }
         next
     }
