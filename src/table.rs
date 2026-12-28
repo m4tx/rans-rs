@@ -144,6 +144,9 @@ impl<const M: usize> SlotTable<M> {
 /// frequency of at least 1. Leftover units from rounding go to the symbols
 /// where they save the most bits.
 ///
+/// Intended for alphabets of up to a few thousand symbols (leftover
+/// distribution takes O(n²) time in the number of non-zero symbols).
+///
 /// # Errors
 ///
 /// Returns [`SymbolError`] if `scale_bits` is outside `1..=31`, `counts` and

@@ -204,6 +204,8 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
     /// Encodes `symbol` into `channel`. Symbols are decoded in reverse (LIFO)
     /// order.
     ///
+    /// On error, the encoder contents are unspecified; discard it.
+    ///
     /// # Errors
     ///
     /// Returns [`EncodeError`] if `channel >= N` or the buffer is full.
@@ -221,6 +223,8 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
 
     /// Encodes one symbol into each channel (`0..N`).
     ///
+    /// On error, the encoder contents are unspecified; discard it.
+    ///
     /// # Errors
     ///
     /// Returns [`EncodeError::BufferTooSmall`] if the buffer is full.
@@ -234,6 +238,10 @@ impl<C: Codec, const N: usize, B: EncodeBuffer> MultiEncoder<C, N, B> {
 
     /// Encodes `input` in reverse across all `N` channels so
     /// [`MultiDecoder::decode_slice`] reconstructs it in forward order.
+    ///
+    /// Each call aligns `input[0]` with channel 0, so split calls only at
+    /// multiples of `N`. On error, the encoder contents are unspecified;
+    /// discard it.
     ///
     /// # Errors
     ///
@@ -349,6 +357,8 @@ impl<C: Codec, B: EncodeBuffer> MultiEncoder<C, 1, B> {
     }
 
     /// Encodes `symbol` into the stream.
+    ///
+    /// On error, the encoder contents are unspecified; discard it.
     ///
     /// # Errors
     ///
@@ -557,6 +567,8 @@ impl<'a, C: Codec, const N: usize> MultiDecoder<'a, C, N> {
 impl<C: TableCodec, const N: usize> MultiDecoder<'_, C, N> {
     /// Decodes `out.len()` symbols across all `N` channels in round-robin order
     /// using `table`.
+    ///
+    /// Each call starts at channel 0, so split calls only at multiples of `N`.
     ///
     /// # Errors
     ///
