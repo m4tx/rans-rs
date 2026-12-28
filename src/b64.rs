@@ -125,6 +125,7 @@ impl sealed::Sealed for B64 {
     type DecSymbol = DecSymbol;
 
     const INITIAL_STATE: u64 = RANS64_L;
+    const MAX_STATE: u64 = (RANS64_L << RENORM_BITS) - 1;
     const HEADER_BYTES: usize = size_of::<u64>();
     const MAX_RENORM_BYTES: usize = RENORM_BYTES;
     const MAX_SCALE_BITS: u32 = MAX_SCALE_BITS;
@@ -326,5 +327,28 @@ mod tests {
                 min: RANS64_L,
             }
         );
+    }
+
+    #[test]
+    fn with_state_validates_bounds() {
+        let max = (1u64 << 63) - 1;
+        assert_eq!(
+            Encoder::with_buffer_and_state([0u8; 16], RANS64_L - 1).unwrap_err(),
+            EncodeError::InvalidState {
+                state: RANS64_L - 1,
+                min: RANS64_L,
+                max,
+            }
+        );
+        assert_eq!(
+            Encoder::with_buffer_and_state([0u8; 16], max + 1).unwrap_err(),
+            EncodeError::InvalidState {
+                state: max + 1,
+                min: RANS64_L,
+                max,
+            }
+        );
+        let enc = Encoder::with_buffer_and_state([0u8; 16], max).unwrap();
+        assert_eq!(enc.states(), &[max]);
     }
 }

@@ -131,6 +131,7 @@ impl sealed::Sealed for Word {
     type DecSymbol = DecSymbol;
 
     const INITIAL_STATE: u32 = RANS_WORD_L;
+    const MAX_STATE: u32 = u32::MAX;
     const HEADER_BYTES: usize = size_of::<u32>();
     const MAX_RENORM_BYTES: usize = RENORM_BYTES;
     const MAX_SCALE_BITS: u32 = MAX_SCALE_BITS;
@@ -317,5 +318,18 @@ mod tests {
                 min: u64::from(RANS_WORD_L),
             }
         );
+    }
+    #[test]
+    fn with_state_validates_bounds() {
+        assert_eq!(
+            Encoder::with_buffer_and_state([0u8; 16], RANS_WORD_L - 1).unwrap_err(),
+            EncodeError::InvalidState {
+                state: u64::from(RANS_WORD_L - 1),
+                min: u64::from(RANS_WORD_L),
+                max: u64::from(u32::MAX),
+            }
+        );
+        let enc = Encoder::with_buffer_and_state([0u8; 16], u32::MAX).unwrap();
+        assert_eq!(enc.states(), &[u32::MAX]);
     }
 }
