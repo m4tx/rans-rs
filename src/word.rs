@@ -153,6 +153,7 @@ impl sealed::Sealed for Word {
             return Err(DecodeError::InvalidState {
                 state: u64::from(x),
                 min: u64::from(RANS_WORD_L),
+                max: u64::from(Self::MAX_STATE),
             });
         }
         Ok(x)
@@ -201,9 +202,13 @@ impl sealed::Sealed for Word {
 
     #[inline]
     fn advance_step(state: u32, symbol: DecSymbol, scale_bits: u32) -> Result<u32, DecodeError> {
-        let slot = state & ((1u32 << scale_bits) - 1);
+        let scale = 1u32 << scale_bits;
         let start = u32::from(symbol.start);
         let freq = u32::from(symbol.freq);
+        if start > scale || freq > scale - start {
+            return Err(DecodeError::InvalidSymbol);
+        }
+        let slot = state & (scale - 1);
         let offset = slot.wrapping_sub(start);
         if offset >= freq {
             return Err(DecodeError::InvalidSymbol);
@@ -223,6 +228,7 @@ impl sealed::Sealed for Word {
                 return Err(DecodeError::InvalidState {
                     state: u64::from(next),
                     min: u64::from(RANS_WORD_L),
+                    max: u64::from(Self::MAX_STATE),
                 });
             }
             *pos += RENORM_BYTES;
@@ -267,6 +273,7 @@ impl TableCodec for Word {}
 mod tests {
     use super::*;
     use crate::codec::assert_table_round_trip;
+    use crate::codec::sealed::Sealed;
     use crate::test_util::xorshift_seq;
 
     #[test]
@@ -316,8 +323,16 @@ mod tests {
             DecodeError::InvalidState {
                 state: 0,
                 min: u64::from(RANS_WORD_L),
+                max: u64::from(Word::MAX_STATE),
             }
         );
+    }
+
+    #[test]
+    fn advance_rejects_symbol_exceeding_scale_bits() {
+        let mut dec = Decoder::new(&[0xff; 4]).unwrap();
+        let oversized = DecSymbol::new(0, 32768).unwrap();
+        assert_eq!(dec.advance(oversized, 1), Err(DecodeError::InvalidSymbol));
     }
     #[test]
     fn with_state_validates_bounds() {
