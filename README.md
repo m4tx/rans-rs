@@ -25,9 +25,9 @@ types. Bitstreams are wire-compatible with
 
 | Module | State | Renorm | Max `scale_bits` | Notes |
 | --- | --- | --- | --- | --- |
-| `byte` | `u32` | 8-bit | 16 | Compact, endian-neutral byte stream, `SlotTable` decode |
-| `word` | `u32` | 16-bit LE | 15 | Single-step renorm, fastest `SlotTable` decode |
-| `b64` | `u64` | 32-bit LE | 31 | High precision, alignment-safe, `SlotTable` decode (`<= 15`) |
+| `byte` | `u32` | 8-bit | 16 | Compact, endian-neutral byte stream |
+| `word` | `u32` | 16-bit LE | 15 | Single-step renorm, fast interleaved encode & decode |
+| `b64` | `u64` | 32-bit LE | 31 | High probability precision, single-step renorm |
 
 ## Usage
 
@@ -99,7 +99,7 @@ Ok::<(), Box<dyn core::error::Error>>(())
 Single-core median throughput on a 1 MiB skewed 8-symbol stream (`benchmarks/`,
 measured with `divan` on AMD Ryzen 9 7950X, 0 allocations in hot loops):
 
-| Codec | Lanes | Encode | Decode (`SlotTable`) |
+| Codec | Lanes | Encode | Decode |
 | --- | --- | --- | --- |
 | `byte` | 1× | ~530 MB/s | ~400 MB/s |
 | `byte` | 4× | ~791 MB/s | ~1.04 GB/s |
