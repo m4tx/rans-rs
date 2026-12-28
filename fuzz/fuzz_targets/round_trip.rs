@@ -93,7 +93,7 @@ fuzz_target!(|input: RoundTripInput| {
 fn build_distribution(scale_bits: u32, weights: [u8; 8]) -> ([u32; 8], [u32; 8]) {
     let counts: [u64; 8] = core::array::from_fn(|i| u64::from(weights[i]) + 1);
     let mut freqs = [0u32; 8];
-    normalize_frequencies(&counts, &mut freqs, scale_bits).unwrap();
+    normalize_frequencies(&counts, scale_bits, &mut freqs).unwrap();
 
     let mut starts = [0u32; 8];
     let mut acc = 0u32;

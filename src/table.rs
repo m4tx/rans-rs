@@ -151,8 +151,8 @@ impl<const M: usize> SlotTable<M> {
 /// non-zero symbols than `1 << scale_bits`.
 pub fn normalize_frequencies(
     counts: &[u64],
-    out: &mut [u32],
     scale_bits: u32,
+    out: &mut [u32],
 ) -> Result<(), SymbolError> {
     if scale_bits == 0 || scale_bits > MAX_NORM_SCALE_BITS {
         return Err(SymbolError::ScaleBitsOutOfRange {
@@ -279,7 +279,7 @@ mod tests {
     fn normalize_preserves_zero_and_non_zero_and_exact_sum() {
         let counts = [0u64, 1, 1, 1_000_000, 0, 500_000, 250_000, 3];
         let mut out = [0u32; 8];
-        normalize_frequencies(&counts, &mut out, 12).unwrap();
+        normalize_frequencies(&counts, 12, &mut out).unwrap();
 
         assert_eq!(out.iter().sum::<u32>(), 4096);
         for (&c, &f) in counts.iter().zip(&out) {
@@ -296,13 +296,13 @@ mod tests {
     fn normalize_handles_huge_u64_counts_and_single_symbol() {
         let counts = [u64::MAX, u64::MAX / 2, 1];
         let mut out = [0u32; 3];
-        normalize_frequencies(&counts, &mut out, 15).unwrap();
+        normalize_frequencies(&counts, 15, &mut out).unwrap();
         assert_eq!(out.iter().sum::<u32>(), 1 << 15);
         assert!(out[2] >= 1);
 
         let single = [0u64, 42, 0];
         let mut single_out = [0u32; 3];
-        normalize_frequencies(&single, &mut single_out, 8).unwrap();
+        normalize_frequencies(&single, 8, &mut single_out).unwrap();
         assert_eq!(single_out, [0, 256, 0]);
     }
 
@@ -310,25 +310,25 @@ mod tests {
     fn normalize_rejects_invalid_inputs() {
         let mut out = [0u32; 4];
         assert_eq!(
-            normalize_frequencies(&[1, 2, 3, 4], &mut out, 0),
+            normalize_frequencies(&[1, 2, 3, 4], 0, &mut out),
             Err(SymbolError::ScaleBitsOutOfRange {
                 scale_bits: 0,
                 max: 31,
             })
         );
         assert_eq!(
-            normalize_frequencies(&[1, 2, 3], &mut out, 8),
+            normalize_frequencies(&[1, 2, 3], 8, &mut out),
             Err(SymbolError::LengthMismatch {
                 input: 3,
                 output: 4,
             })
         );
         assert_eq!(
-            normalize_frequencies(&[0, 0, 0, 0], &mut out, 8),
+            normalize_frequencies(&[0, 0, 0, 0], 8, &mut out),
             Err(SymbolError::ZeroFrequency)
         );
         assert_eq!(
-            normalize_frequencies(&[1, 1, 1, 1], &mut out, 1),
+            normalize_frequencies(&[1, 1, 1, 1], 1, &mut out),
             Err(SymbolError::AlphabetTooLarge { len: 4, max: 2 })
         );
     }
