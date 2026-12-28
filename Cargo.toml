@@ -1,6 +1,6 @@
 [package]
 name = "rans"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 description = "rANS (range variant of Asymmetric Numeral Systems) encoder and decoder"
 categories = ["encoding", "compression", "no-std", "no-std::no-alloc"]
@@ -11,6 +11,14 @@ repository = "https://github.com/m4tx/rans-rs.git"
 homepage = "https://github.com/m4tx/rans-rs"
 license = "MIT"
 rust-version = "1.88"
+include = [
+    "src/**",
+    "tests/**",
+    "examples/**",
+    "README.md",
+    "LICENSE",
+    "Cargo.toml",
+]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -19,9 +27,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 [features]
 default = ["alloc"]
 alloc = []
-
-[dev-dependencies]
-version-sync = "0.9"
 
 [lints.rust]
 deprecated_safe = "warn"
