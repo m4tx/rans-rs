@@ -145,10 +145,11 @@ impl sealed::Sealed for B64 {
         let x = u64::from_le_bytes([
             bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ]);
-        if x < RANS64_L {
+        if !(RANS64_L..=Self::MAX_STATE).contains(&x) {
             return Err(DecodeError::InvalidState {
                 state: x,
                 min: RANS64_L,
+                max: Self::MAX_STATE,
             });
         }
         Ok(x)
@@ -198,6 +199,10 @@ impl sealed::Sealed for B64 {
 
     #[inline]
     fn advance_step(state: u64, symbol: DecSymbol, scale_bits: u32) -> Result<u64, DecodeError> {
+        let scale = 1u32 << scale_bits;
+        if symbol.start > scale || symbol.freq > scale - symbol.start {
+            return Err(DecodeError::InvalidSymbol);
+        }
         let slot = Self::get_slot(state, scale_bits);
         let offset = slot.wrapping_sub(symbol.start);
         if offset >= symbol.freq {
@@ -218,6 +223,7 @@ impl sealed::Sealed for B64 {
                 return Err(DecodeError::InvalidState {
                     state: next,
                     min: RANS64_L,
+                    max: Self::MAX_STATE,
                 });
             }
             *pos += RENORM_BYTES;
@@ -262,6 +268,7 @@ impl TableCodec for B64 {}
 mod tests {
     use super::*;
     use crate::codec::assert_table_round_trip;
+    use crate::codec::sealed::Sealed;
     use crate::test_util::xorshift_seq;
 
     #[test]
@@ -325,8 +332,29 @@ mod tests {
             DecodeError::InvalidState {
                 state: 0,
                 min: RANS64_L,
+                max: B64::MAX_STATE,
             }
         );
+    }
+
+    #[test]
+    fn rejects_header_state_above_max() {
+        assert_eq!(
+            Decoder::new(&[0xff; 8]).unwrap_err(),
+            DecodeError::InvalidState {
+                state: u64::MAX,
+                min: RANS64_L,
+                max: B64::MAX_STATE,
+            }
+        );
+    }
+
+    #[test]
+    fn advance_rejects_symbol_exceeding_scale_bits() {
+        let header = B64::MAX_STATE.to_le_bytes();
+        let mut dec = Decoder::new(&header).unwrap();
+        let oversized = DecSymbol::new(0, 1 << 31).unwrap();
+        assert_eq!(dec.advance(oversized, 1), Err(DecodeError::InvalidSymbol));
     }
 
     #[test]

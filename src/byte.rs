@@ -154,10 +154,11 @@ impl sealed::Sealed for Byte {
     #[inline]
     fn read_header_state(bytes: &[u8]) -> Result<u32, DecodeError> {
         let x = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-        if x < RANS_BYTE_L {
+        if !(RANS_BYTE_L..=Self::MAX_STATE).contains(&x) {
             return Err(DecodeError::InvalidState {
                 state: u64::from(x),
                 min: u64::from(RANS_BYTE_L),
+                max: u64::from(Self::MAX_STATE),
             });
         }
         Ok(x)
@@ -221,9 +222,13 @@ impl sealed::Sealed for Byte {
 
     #[inline]
     fn advance_step(state: u32, symbol: DecSymbol, scale_bits: u32) -> Result<u32, DecodeError> {
-        let slot = state & ((1u32 << scale_bits) - 1);
+        let scale = 1u32 << scale_bits;
         let start = symbol.cum_freq();
         let freq = symbol.freq();
+        if start > scale || freq > scale - start {
+            return Err(DecodeError::InvalidSymbol);
+        }
+        let slot = state & (scale - 1);
         let offset = slot.wrapping_sub(start);
         if offset >= freq {
             return Err(DecodeError::InvalidSymbol);
@@ -312,6 +317,7 @@ fn renorm_and_reserve<B: EncodeBuffer>(
 mod tests {
     use super::*;
     use crate::codec::assert_table_round_trip;
+    use crate::codec::sealed::Sealed;
     use crate::table::SlotTable8;
     use crate::test_util::xorshift_seq;
 
@@ -401,8 +407,29 @@ mod tests {
             DecodeError::InvalidState {
                 state: 0,
                 min: u64::from(RANS_BYTE_L),
+                max: u64::from(Byte::MAX_STATE),
             }
         );
+    }
+
+    #[test]
+    fn rejects_header_state_above_max() {
+        assert_eq!(
+            Decoder::new(&[0xff, 0xff, 0xff, 0xff]).unwrap_err(),
+            DecodeError::InvalidState {
+                state: u64::from(u32::MAX),
+                min: u64::from(RANS_BYTE_L),
+                max: u64::from(Byte::MAX_STATE),
+            }
+        );
+    }
+
+    #[test]
+    fn advance_rejects_symbol_exceeding_scale_bits() {
+        let header = Byte::MAX_STATE.to_le_bytes();
+        let mut dec = Decoder::new(&header).unwrap();
+        let oversized = DecSymbol::new(0, 65536).unwrap();
+        assert_eq!(dec.advance(oversized, 8), Err(DecodeError::InvalidSymbol));
     }
 
     #[cfg(feature = "alloc")]

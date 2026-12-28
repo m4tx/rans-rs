@@ -441,9 +441,11 @@ impl<'a, C: Codec, const N: usize> MultiDecoder<'a, C, N> {
         }
         for state in self.states {
             if state != C::INITIAL_STATE {
+                let expected = C::state_to_u64(C::INITIAL_STATE);
                 return Err(DecodeError::InvalidState {
                     state: C::state_to_u64(state),
-                    min: C::state_to_u64(C::INITIAL_STATE),
+                    min: expected,
+                    max: expected,
                 });
             }
         }
@@ -860,7 +862,11 @@ mod tests {
     fn decoder_new_rejects_invalid_initial_state() {
         assert_eq!(
             MultiDecoder::<MockCodec, 1>::new(&[0, 0]).unwrap_err(),
-            DecodeError::InvalidState { state: 0, min: 1 }
+            DecodeError::InvalidState {
+                state: 0,
+                min: 1,
+                max: 256,
+            }
         );
     }
 
@@ -935,7 +941,11 @@ mod tests {
         let dec = MultiDecoder::<MockCodec, 1>::new(&[2, 0]).unwrap();
         assert_eq!(
             dec.finish(),
-            Err(DecodeError::InvalidState { state: 2, min: 1 })
+            Err(DecodeError::InvalidState {
+                state: 2,
+                min: 1,
+                max: 1,
+            })
         );
     }
 
@@ -1012,10 +1022,11 @@ mod tests {
 
         fn read_header_state(bytes: &[u8]) -> Result<u16, DecodeError> {
             let x = u16::from_le_bytes([bytes[0], bytes[1]]);
-            if x < Self::INITIAL_STATE {
+            if !(Self::INITIAL_STATE..=Self::MAX_STATE).contains(&x) {
                 return Err(DecodeError::InvalidState {
                     state: u64::from(x),
                     min: u64::from(Self::INITIAL_STATE),
+                    max: u64::from(Self::MAX_STATE),
                 });
             }
             Ok(x)

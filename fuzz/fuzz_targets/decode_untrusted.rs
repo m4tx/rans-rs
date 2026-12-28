@@ -46,4 +46,21 @@ fuzz_target!(|data: &[u8]| {
         let _ = dec.decode_slice(&table, &mut out);
         let _ = dec.finish();
     }
+
+    // Exercise DecSymbol / scale_bits mismatches against untrusted streams.
+    if let Some((&sb_raw, rest)) = data.split_first() {
+        let sb = u32::from(sb_raw % 15) + 1;
+        if let Ok(mut dec) = byte::Decoder::new(rest) {
+            let sym = byte::DecSymbol::new(0, 65536).unwrap();
+            let _ = dec.advance(sym, sb);
+        }
+        if let Ok(mut dec) = word::Decoder::new(rest) {
+            let sym = word::DecSymbol::new(0, 32768).unwrap();
+            let _ = dec.advance(sym, sb);
+        }
+        if let Ok(mut dec) = b64::Decoder::new(rest) {
+            let sym = b64::DecSymbol::new(0, 1 << 31).unwrap();
+            let _ = dec.advance(sym, sb);
+        }
+    }
 });

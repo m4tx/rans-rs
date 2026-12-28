@@ -150,13 +150,16 @@ impl Error for EncodeError {}
 pub enum DecodeError {
     /// Input ended before enough bytes could be read.
     UnexpectedEof,
-    /// Decoder state was below the lower bound `L` (or did not finish at `L`),
-    /// indicating corrupt input or a mismatched model.
+    /// Decoder state was outside the valid range `[L, b * L)` (or did not
+    /// finish at the expected state), indicating corrupt input or a mismatched
+    /// model.
     InvalidState {
         /// Observed state value.
         state: u64,
-        /// Expected minimum/final state `L`.
+        /// Minimum valid or expected state.
         min: u64,
+        /// Maximum valid or expected state.
+        max: u64,
     },
     /// `scale_bits` was zero or larger than the codec supports.
     InvalidScaleBits {
@@ -185,10 +188,13 @@ impl Display for DecodeError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnexpectedEof => f.write_str("unexpected end of rANS input stream"),
-            Self::InvalidState { state, min } => {
+            Self::InvalidState { state, min, max } if min == max => {
+                write!(f, "invalid rANS state {state:#x} (expected {min:#x})")
+            }
+            Self::InvalidState { state, min, max } => {
                 write!(
                     f,
-                    "invalid rANS state {state:#x} (expected/minimum {min:#x})"
+                    "invalid rANS state {state:#x} (valid range {min:#x}..={max:#x})"
                 )
             }
             Self::InvalidScaleBits { scale_bits, max } => {
@@ -326,7 +332,11 @@ mod tests {
                 max: 100,
             },
             &DecodeError::UnexpectedEof,
-            &DecodeError::InvalidState { state: 0, min: 1 },
+            &DecodeError::InvalidState {
+                state: 0,
+                min: 1,
+                max: 100,
+            },
             &DecodeError::InvalidScaleBits {
                 scale_bits: 32,
                 max: 16,
